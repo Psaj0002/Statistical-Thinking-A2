@@ -1,0 +1,194 @@
+---
+title: "Assignment 2"
+author: "Group Assignment"
+format: pdf
+editor: visual
+---
+
+## Libraries used for the assignment
+
+```{r, warning=FALSE, message=FALSE}
+library(ggplot2)
+library(tidyr)
+library(tidyverse)
+library(visdat)
+library(kableExtra)
+```
+
+## Task 1.1 plot
+
+```{r, message=FALSE}
+pedestrians <- read_csv("./pedestrians.csv")
+```
+
+
+```{r}
+ped_long <- pedestrians |> 
+  pivot_longer(cols = c(southern_cross, flinders_street, qv_melbourne),
+               names_to = "Variable", values_to = "Value") |>
+  mutate(
+    Variable = factor(
+      Variable,
+      levels = c("flinders_street", "southern_cross", "qv_melbourne"),
+      labels = c("Flinders Street", "Southern Cross", "QV Melbourne")
+    )
+  )
+
+
+ggplot(ped_long, aes(sample = Value)) +
+  stat_qq(color = "darkblue") +
+  stat_qq_line(color = "red") +
+  facet_wrap(~ Variable, scales = "free") +
+  theme_minimal() +
+  labs(title = "Q-Q Plots for Three Stations",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme(strip.text = element_text(size = 12, face = "bold"))
+```
+The Q–Q plots compare the observed pedestrian counts at each station with the expected values from a normal distribution. Across all three locations, the blue points follow the red reference line closely, suggesting that the data are approximately normal. Minor deviations at the ends indicate a few extreme values but not enough to affect the overall pattern. The distributions appear fairly symmetric with consistent spread across locations. 
+
+## Task 1.2 - Descriptive statistics
+
+```{r, message=FALSE}
+pedestrians <- read_csv("./pedestrians.csv")
+```
+
+```{r, warning=FALSE}
+ped_summary <- pedestrians |>
+  summarise(
+    Mean_SouthernCross = mean(southern_cross, na.rm = TRUE),
+    Median_SouthernCross = median(southern_cross, na.rm = TRUE),
+    SD_SouthernCross = sd(southern_cross, na.rm = TRUE),
+    Min_SouthernCross = min(southern_cross, na.rm = TRUE),
+    Max_SouthernCross = max(southern_cross, na.rm = TRUE),
+
+    Mean_Flinders = mean(flinders_street, na.rm = TRUE),
+    Median_Flinders = median(flinders_street, na.rm = TRUE),
+    SD_Flinders = sd(flinders_street, na.rm = TRUE),
+    Min_Flinders = min(flinders_street, na.rm = TRUE),
+    Max_Flinders = max(flinders_street, na.rm = TRUE),
+
+    Mean_QV = mean(qv_melbourne, na.rm = TRUE),
+    Median_QV = median(qv_melbourne, na.rm = TRUE),
+    SD_QV = sd(qv_melbourne, na.rm = TRUE),
+    Min_QV = min(qv_melbourne, na.rm = TRUE),
+    Max_QV = max(qv_melbourne, na.rm = TRUE)
+  )
+
+ped_table <- tibble(
+  Stations = c("Southern Cross", "Flinders Street", "QV Melbourne"),
+  Mean = c(ped_summary$Mean_SouthernCross, ped_summary$Mean_Flinders, 
+           ped_summary$Mean_QV),
+  Median = c(ped_summary$Median_SouthernCross, ped_summary$Median_Flinders, 
+             ped_summary$Median_QV),
+  `Standard Deviation` = c(ped_summary$SD_SouthernCross, ped_summary$SD_Flinders, 
+                           ped_summary$SD_QV),
+  Minimum = c(ped_summary$Min_SouthernCross, ped_summary$Min_Flinders,
+              ped_summary$Min_QV),
+  Maximum = c(ped_summary$Max_SouthernCross, ped_summary$Max_Flinders, 
+              ped_summary$Max_QV)
+)
+
+ped_table |>
+  kbl(caption = "Table 1: Descriptive Statistics of Pedestrian Counts at
+      Each Crossing",
+      digits = 2, align = "c") |>
+  kable_styling(full_width = FALSE, position = "center",
+                ) 
+```
+The table displays the statistics of pedestrian counts for each location. QV Melbourne has the highest pedestrian flow, with both the highest mean and median. While Southern Cross and Flinders Street have similar average traffic, though Southern Cross is slightly higher. QV Melbourne also shows the greatest variability (largest SD and range), indicating busier and more fluctuating pedestrian activity and the minimum and maximum values further highlight substantial variability across all sites.
+
+```{r}
+pedestrians_long <- pedestrians |>
+  mutate(Observation = row_number()) |>
+  pivot_longer(cols = c(southern_cross, flinders_street, qv_melbourne),
+               names_to = "Location", values_to = "Count")
+
+Average <- pedestrians_long |>
+  group_by(Location) |>
+  summarise(avg = mean(Count, na.rm = TRUE))
+
+
+ggplot(pedestrians_long, aes(x = Observation, y = Count, color = Location)) +
+  geom_line(linewidth = 0.8) +
+  geom_hline(data = Average, aes(yintercept = avg, color = Location),
+             linetype = "dashed", linewidth = 1) +
+  facet_wrap(~ Location, ncol = 1, scales = "free_y") +   
+  theme_minimal() +
+  labs(title = "Overall Pedestrian Observations for all 3 stations",
+       x = "Observation Number",
+       y = "Pedestrian Count") +
+  theme(legend.position = "none",
+        strip.text = element_text(size = 12, face = "bold"),
+        plot.title = element_text(face = "bold", size = 14))
+```
+The plot displays pedestrian counts across all observations for each station, with dashed lines representing the mean counts.
+
+## Task 4
+
+```{r, message=FALSE}
+pedestrians <- read_csv("./pedestrians.csv")
+```
+
+```{r, warning=FALSE}
+SouthernCross_ci <- t.test(pedestrians$southern_cross)$conf.int
+FlindersStreet_ci <- t.test(pedestrians$flinders_street)$conf.int
+QVMelbourne_ci <- t.test(pedestrians$qv_melbourne)$conf.int
+
+CI_table <- tibble(
+  Location = c("Southern Cross", "Flinders Street", "QV Melbourne"),
+  Mean = c(mean(pedestrians$southern_cross),
+           mean(pedestrians$flinders_street),
+           mean(pedestrians$qv_melbourne)),
+  `Lower 95% CI` = c(SouthernCross_ci[1], FlindersStreet_ci[1], 
+                     QVMelbourne_ci[1]),
+  `Upper 95% CI` = c(SouthernCross_ci[2], FlindersStreet_ci[2], 
+                     QVMelbourne_ci[2])
+)
+
+CI_table |>
+  kbl(caption = "95% Confidence Intervals for Mean Pedestrian Counts",
+      digits = 2, align = "c") |>
+  kable_styling(full_width = FALSE, position = "center")
+```
+
+This task involves the mean pedestrian counts and their 95 % confidence intervals calculated to assess which locations experience higher or lower levels of foot traffic. The comparison helps identify which crossings offer greater advertising potential based on average exposure. After understanding which of the locations experience higher traffic, we can use this data to convince advertisers to pay more for high-traffic locations.
+
+The analysis assumes that the hourly pedestrian counts for each location are independent and approximately normally distributed, conditions verified earlier using Q–Q plots. The 95 % confidence intervals were calculated using the t-distribution which is appropriate since the population standard deviations are unknown. Anyone replicating this study using t.test() function in R would obtain identical results.
+
+The CI results show clear differences between the three stations. QV Melbourne records the highest mean count (2337) with a 95 % CI roughly spanning [2275 – 2398] indicating heavier and more variable foot traffic. Southern Cross follows with a moderate mean (942) and a narrower 95 % CI of about [915 – 969] and Flinders Street records the lowest average of the 3 (893) with a 95 % CI around [863 – 923]. The wider interval for QV Melbourne reflects greater variation in hourly counts, whereas the tighter intervals for the other two sites suggest more stable pedestrian flow. Overall, these intervals confirm that QV Melbourne consistently attracts substantially more pedestrians than Southern Cross or Flinders Street, making it the most valuable advertising location.
+
+```{r}
+CI_plot_data <- CI_table |>
+  mutate(Location = factor(Location, 
+                           levels = c("Flinders Street", "Southern Cross", "QV Melbourne")))
+
+ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = `Lower 95% CI`, ymax = `Upper 95% CI`), width = 0.15, linewidth = 1) +
+  theme_minimal() +
+  labs(title = "Mean Pedestrian Counts with 95% Confidence Intervals",
+       x = "Location",
+       y = "Mean Pedestrian Count") +
+  theme(legend.position = "none",
+        plot.title = element_text(face = "bold", size = 14))
+```
+
+```{r}
+ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = `Lower 95% CI`, ymax = `Upper 95% CI`),
+                width = 0.15, linewidth = 1) +
+  facet_wrap(~ Location, ncol = 1, scales = "free_y") +
+  theme_minimal() +
+  labs(title = "Mean Pedestrian Counts with 95% Confidence Intervals",
+       x = "Location",
+       y = "Mean Pedestrian Count") +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 14),
+    strip.text = element_text(size = 12, face = "bold")
+  )
+```
+
+Each panel shows the estimated mean pedestrian count for a location with its 95% confidence interval. QV Melbourne has the highest mean and the widest interval, reflecting heavier and more variable foot traffic. Southern Cross sits below QV Melbourne with a moderate mean and narrower interval, while Flinders Street is lowest. These intervals are constructed using the t-distribution. Overall, QV Melbourne offers the greatest expected advertising reach, followed by Southern Cross, then Flinders Street.
