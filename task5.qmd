@@ -1,0 +1,101 @@
+---
+title: "Untitled"
+format: html
+editor: visual
+---
+
+### **Analysis Overview**
+
+This analysis estimates how frequently each pedestrian site experiences high traffic, more than 1000 people per hour, and uses this to determine the bank’s expected advertising payments. We obtain both the most likely proportion of high-traffic days and a credible interval that reflects uncertainty in the estimate. This allows for a more informed and probabilistic understanding of each location’s performance rather than relying solely on observed averages.\
+\
+The proportion of days that each billboard location exceeds 1000 pedestrians per hour has been modeled using a Beta–Binomial Bayesian model. A uniform prior is used as there is no existing information about the true proportions before observing the data. For each location, the posterior distribution represents the updated belief on the probability of exceeding 1000 pedestrians per hour, accounting for both the number of days observed and how often that threshold was surpassed.
+
+**Results**
+
+```{r}
+#| warning: false
+#| message: false
+library(tidyverse)
+library(kableExtra)
+
+#Read data
+pedestrians = read_csv("./data/pedestrians.csv")
+
+#Convert to long form
+pedestrians_long = pedestrians |>
+  pivot_longer(cols = everything(), names_to = "Location", values_to = "Count")
+
+#Create binary outcome variable (Count > 1000)
+pedestrians_long = pedestrians_long |>
+  mutate(success = ifelse(Count > 1000, 1, 0))
+
+#Summarise counts for each location
+summary_table = pedestrians_long |>
+  group_by(Location) |>
+  summarise(
+    n = n(),
+    x = sum(success)
+  )
+
+#Define Beta–Binomial update
+beta_binomial = function(n, x, alpha = 1, beta = 1) {
+  alpha_tilde = alpha + x
+  beta_tilde = beta + (n - x)
+  list(alpha_tilde = alpha_tilde, beta_tilde = beta_tilde)
+}
+
+#Apply posterior update and compute credible intervals
+posterior = summary_table |>
+  rowwise() |>
+  mutate(
+    post = list(beta_binomial(n, x)),
+    alpha_tilde = post$alpha_tilde,
+    beta_tilde = post$beta_tilde,
+    p_mean = alpha_tilde / (alpha_tilde + beta_tilde),
+    p_lower = qbeta(0.025, alpha_tilde, beta_tilde),
+    p_upper = qbeta(0.975, alpha_tilde, beta_tilde),
+    revenue_mean = 10000 + 5000 * p_mean,
+    revenue_lower = 10000 + 5000 * p_lower,
+    revenue_upper = 10000 + 5000 * p_upper
+  ) |>
+  select(-post)
+
+#Summary table
+posterior |>
+  select(Location, revenue_mean, revenue_lower, revenue_upper) |>
+  setNames(c("Location", "Mean revenue", "Lower 95% CI", "Upper 95% CI")) |>
+  kable(caption = "Posterior Revenue Estimates")
+
+
+
+#Bar chart of expected revenue with intervals
+ggplot(posterior, aes(x = Location, y = revenue_mean)) +
+  geom_col(fill = "steelblue") +
+  geom_errorbar(aes(ymin = revenue_lower, ymax = revenue_upper), width = 0.2) +
+  labs(
+    title = "Expected Billboard Revenue by Location (with 95% credible intervals)",
+    x = "Location",
+    y = "Expected Revenue ($)"
+  ) +
+  theme_bw()
+```
+
+Posterior means and 95% credible intervals were obtained for each location. These were then translated into expected revenues using the bank’s payment scheme: Revenue= 10,000+5,000 x p
+
+The results show that QV Melbourne has the highest expected revenue (around \$14,900), while Flinders Street is lowest (around \$11,100). There are credible intervals that reflect the uncertainty around the estimates.
+
+#### **Assumptions** 
+
+This analysis assumes that for each billboard location, daily pedestrian counts are independent Bernoulli trials, where each day is classified as either a success (more than 1000 pedestrians) or a failure (1000 or fewer pedestrians). The probability of success for a given site is denoted p, representing the long-run proportion of high-traffic days.
+
+Key assumptions include:
+
+-   Independence of days within each location (no temporal correlation in daily counts).
+
+-   That there is a constant underlying probability across the observation period (i.e., traffic behaviour does not change over time).
+
+-   Uniform prior belief across all locations, reflecting 0 bias before observing data.
+
+**Manager Summary**
+
+Our analysis estimates how often each billboard location experiences high foot traffic. Using a statistical model that accounts for uncertainty, we estimate that QV Melbourne will attract the highest bonus payments, around \$14,800, while Southern Cross will earn closer to \$10,700. These values already include the base \$10,000 payment. The chart provided shows both the expected earnings and the uncertainty for each site, helping guide the bank’s investment decision.
