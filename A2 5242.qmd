@@ -1,0 +1,146 @@
+---
+title: "task 2"
+format: html
+editor: visual
+---
+
+## Introduction
+
+The aim of this analysis is to determine, for each pedestrian crossing, the 90ᵗʰ percentile of daily pedestrian traffic recorded between 12 pm and 1 pm. This percentile represents a level of pedestrian flow that is exceeded only 10 % of the time, identifying how busy each crossing becomes during its regular peak period. If a crossing can comfortably handle this level of demand, it will ensure smooth operation for at least 90 % of the day-to-day conditions, satisfying the design requirement for pedestrian movement.
+
+## Approach 1 : using the sample quantile as the estimator.
+
+```{r}
+# Loading the required library
+library(tidyverse)
+library(boot)
+
+# Reading the dataset 
+pedestrians = read_csv("./data/pedestrians.csv")
+
+# Defining a function for bootstrapping 
+percentile_90 <- function(data, indices) {
+  quantile(data[indices], 0.9, names = FALSE)
+}
+
+# Creating a table for the computation 
+result_task2 <- data.frame(
+  Crossing = c("southern_cross", "flinders_street", "qv_melbourne"),
+  Q90 = numeric(3),
+  CI_Lower = numeric(3),
+  CI_Upper = numeric(3)
+)
+
+# Computing the 90th percentile and 95% CI 
+
+for (i in seq_along(result_task2$Crossing)) {
+  col <- result_task2$Crossing[i]
+  x <- pedestrians[[col]]
+  
+  set.seed(5242)
+  b <- boot(data = x, statistic = percentile_90, R = 2000)
+  ci <- boot.ci(b, type = "perc")
+  
+  result_task2$Q90[i] <- quantile(x, 0.9)
+  result_task2$CI_Lower[i] <- ci$percent[4]
+  result_task2$CI_Upper[i] <- ci$percent[5]
+}
+
+# Display final results
+print(result_task2)
+```
+
+## Interpretation
+
+**What it is:** The 90ᵗʰ percentile is calculated directly from the observed pedestrian counts, with a bootstrap-based 95 % confidence interval to show how much the estimate could vary if new data were collected.
+
+**Key values:**
+
+1.  Southern Cross – 1 090 \[1 066 – 1 128\]
+2.  Flinders Street – 1 061 \[1 038 – 1 146\]
+3.  QV Melbourne – 2 704 \[2 622 – 2 939\]
+
+**Interpretation:** These values represent the traffic volumes reached on roughly the busiest 10 % of days at each site. The method captures real-world variation without assuming any particular distribution of counts.
+
+**Key statistical idea:** The parameter of interest is the 90ᵗʰ percentile pedestrian count—the level of traffic exceeded only 10 % of the time. It is obtained directly from the dataset by ranking the observed daily counts and identifying the point that leaves 10 % above it. The bootstrap resampling simply quantifies uncertainty in that estimate. This approach assumes that the recorded 97 days are a representative sample and that daily counts are independent, but it makes no assumptions about the mathematical form of the distribution of pedestrian numbers.
+
+# Approach 2: using estimators based on the models you fitted in Task 1.
+
+```{r}
+# Function to compute the Poisson 90th percentile
+poisson_q90 <- function(lambda) qpois(0.9, lambda)
+
+# Function for bootstrap
+poisson_boot <- function(x, R = 2000, seed = 5242) {
+  set.seed(seed)
+  n        <- length(x)
+  lambda_h <- mean(x)                   
+  q90_hat  <- poisson_q90(lambda_h)  
+  
+# simulate datasets and recompute q90
+  q90_comp <- replicate(R, {
+    sim <- rpois(n, lambda = lambda_h)
+    lambda_rep <- mean(sim)
+    poisson_q90(lambda_rep)
+  })
+
+  # Compute 95% confidence interval from simulated values
+
+confidence_interval <- quantile(q90_comp, c(0.025, 0.975), names = FALSE)
+
+tibble(
+  lambda_hat = lambda_h,
+  Model_Q90  = q90_hat,
+  CI_Lower   = confidence_interval[1],
+  CI_Upper   = confidence_interval[2]
+  )
+}
+
+# Create a results table for model-based estimates
+result_task2_model <- data.frame(
+  Crossing   = result_task2$Crossing,
+  lambda_hat = numeric(3),
+  Model_Q90  = numeric(3),
+  CI_Lower   = numeric(3),
+  CI_Upper   = numeric(3)
+)
+
+# Compute 90th percentile and 95% CI for each crossing
+for (i in seq_along(result_task2_model$Crossing)) {
+  col <- result_task2_model$Crossing[i]
+  x   <- pedestrians[[col]]
+  
+  out <- poisson_boot(x, R = 2000, seed = 5242)
+  
+  result_task2_model$lambda_hat[i] <- out$lambda_hat
+  result_task2_model$Model_Q90[i]  <- out$Model_Q90
+  result_task2_model$CI_Lower[i]   <- out$CI_Lower
+  result_task2_model$CI_Upper[i]   <- out$CI_Upper
+}
+
+# Display Poisson model-based results
+print(result_task2_model)
+```
+
+## Interpretation
+
+**What it is:** Estimates the same 90ᵗʰ percentile using a Poisson distribution fitted to the data (λ = average daily count), with a parametric-bootstrap 95 % CI derived from repeated simulations.
+
+**Key values:**
+
+1.  Southern Cross – 981 \[975 – 987\] (λ̂ = 941.8)
+2.  Flinders Street – 931 \[925 – 937\] (λ̂ = 893.0)
+3.  QV Melbourne – 2 399 \[2 389 – 2 408\] (λ̂ = 2 336.7)
+
+**Interpretation:** These are smoother model-based predictions of the traffic level that would be exceeded on about 10 % of days. The model’s narrower intervals reflect its stability under its assumptions but its values are slightly lower, suggesting the real data vary more than the Poisson model allows.
+
+**Key statistical idea:** Here, the parameter of interest is again the 90ᵗʰ percentile pedestrian count, but estimated from a probability model rather than directly from the data. The model assumes that pedestrian arrivals are independent events occurring at a constant average rate λ and that the variance equals the mean—the defining property of a Poisson process. The 90ᵗʰ percentile is then computed from this fitted distribution, and the parametric bootstrap shows how that estimate would change if new data were generated under the same model.
+
+## Recommendation
+
+Both approaches target the same parameter but differ in assumptions and reliability.
+
+-   The empirical approach directly reflects observed behaviour and should be preferred for planning and design, as it captures actual day-to-day variability.
+-   The Poisson model provides useful theoretical insight and smoother estimates but may under-predict peak traffic when real-world variation exceeds the model’s assumptions.
+
+Overall: Use the empirical 90ᵗʰ percentile with its bootstrap confidence interval as the primary indicator of capacity required for smooth flow 90 % of the time.
