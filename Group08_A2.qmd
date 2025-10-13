@@ -1,0 +1,614 @@
+---
+title: "Group08_A2"
+format: html
+editor: visual
+---
+
+# Group Members
+1. Ayush Pandia - 35613424
+2. Prem MV - 35773499
+3. Pranav Sajeev - 35571381
+4. Anhad Singh Hanspal - 34996281
+
+
+```{r}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE,
+                     eval = TRUE, message = FALSE)
+```
+
+```{r}
+# Library used for the assignment 
+library(tidyverse)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(broom)
+library(purrr)
+library(kableExtra)
+library(boot)
+library(AER)
+library(vcd)
+
+# Reading the data
+pedestrians <- read_csv("./data/pedestrians.csv")
+```
+
+
+# Task 1
+
+## Visualisation of the data
+
+### Box Plot
+```{r}
+# Convert data to long format
+ped_long <- pedestrians |>
+  pivot_longer(
+                cols = everything(),
+                names_to = "crossing",
+                values_to = "count")
+
+# Create a simple boxplot
+ggplot(ped_long, aes(x = crossing, y = count)) +
+  geom_boxplot(fill = "skyblue", color = "black") +
+  labs(title = "Pedestrian Counts by Crossing",
+       x = "Crossing Location",
+       y = "Number of Pedestrians") +
+  theme_minimal()
+```
+
+A Box plot has been utilised to summarise the distribution of the pedestrian counts across the Flinders Street, Southern Cross and QV Melbourne crossings. It vividly displays key data such as the minimum, maximum, median, interquartile range and any outliers. which allows comparison of the variability between the three crossings. For example the median for QV melbourne (2337) is significantly more then Southern Cross (955) and Flinders Street (887) which is expressed by its much higher position in the box plot.
+
+Some appropriate descriptive statistics.
+
+Fit appropriate models to the data, and report the resulting estimates.
+
+Assess the adequacy of the model fits, using appropriate statistical techniques.
+
+### Histogram Density Plot
+```{r}
+# Histogram Density plot 
+ggplot(ped_long, aes(x = count, colour = crossing, fill = crossing)) +
+  geom_density(alpha = 0.3) +
+  labs(title = "Density Plot of Pedestrian Counts",
+       x = "Number of Pedestrians", y = "Density") +
+  theme_minimal()
+```
+
+The histogram was used to visualise the frequency distribution of pedestrian counts for each crossing. The Q-Q plot summarises the overall spread the histogram details the shape, including the skew positve or negative and the peaks. This is imperative as the differencen in the amount of people crossing can lead to bimodal distributions. QV Melbourne records the highest overall counts, with a broad distribution peaking around 2,000–2,500 pedestrians, indicating consistently heavy foot traffic. In contrast, Flinders Street and Southern Cross both exhibit lower pedestrian volumes concentrated around 800–1,000, with narrower, more symmetric peaks suggesting steadier but lighter flow.
+
+### Q-Q Plot
+```{r}
+# Converting to long format
+ped_long <- pedestrians |> 
+  pivot_longer(cols = c(southern_cross, flinders_street, qv_melbourne),
+               names_to = "Variable", values_to = "Value") |>
+  mutate(
+    Variable = factor(
+      Variable,
+      levels = c("flinders_street", "southern_cross", "qv_melbourne"),
+      labels = c("Flinders Street", "Southern Cross", "QV Melbourne")
+    )
+  )
+
+## QQ plot 
+ggplot(ped_long, aes(sample = Value)) +
+  stat_qq(color = "darkblue") +
+  stat_qq_line(color = "red") +
+  facet_wrap(~ Variable, scales = "free") +
+  theme_minimal() +
+  labs(title = "Q-Q Plots for Three Stations",
+       x = "Theoretical Quantiles",
+       y = "Sample Quantiles") +
+  theme(strip.text = element_text(size = 12, face = "bold"))
+```
+
+The Q–Q plots compare the observed pedestrian counts at each station with the expected values from a normal distribution. Across all three locations, the blue points follow the red reference line closely, suggesting that the data are approximately normal. Minor deviations at the ends indicate a few extreme values but not enough to affect the overall pattern. The distributions appear fairly symmetric with consistent spread across locations.
+
+## Descriptive Statistics 
+
+```{r}
+# Summarising each crossing 
+ped_summary <- pedestrians |>
+  summarise(
+    Mean_SouthernCross = mean(southern_cross, na.rm = TRUE),
+    Median_SouthernCross = median(southern_cross, na.rm = TRUE),
+    SD_SouthernCross = sd(southern_cross, na.rm = TRUE),
+    Min_SouthernCross = min(southern_cross, na.rm = TRUE),
+    Max_SouthernCross = max(southern_cross, na.rm = TRUE),
+
+    Mean_Flinders = mean(flinders_street, na.rm = TRUE),
+    Median_Flinders = median(flinders_street, na.rm = TRUE),
+    SD_Flinders = sd(flinders_street, na.rm = TRUE),
+    Min_Flinders = min(flinders_street, na.rm = TRUE),
+    Max_Flinders = max(flinders_street, na.rm = TRUE),
+
+    Mean_QV = mean(qv_melbourne, na.rm = TRUE),
+    Median_QV = median(qv_melbourne, na.rm = TRUE),
+    SD_QV = sd(qv_melbourne, na.rm = TRUE),
+    Min_QV = min(qv_melbourne, na.rm = TRUE),
+    Max_QV = max(qv_melbourne, na.rm = TRUE)
+  )
+
+# Summary table combining results for all crossing 
+ped_table <- tibble(
+  Stations = c("Southern Cross", "Flinders Street", "QV Melbourne"),
+  Mean = c(ped_summary$Mean_SouthernCross, ped_summary$Mean_Flinders, 
+           ped_summary$Mean_QV),
+  Median = c(ped_summary$Median_SouthernCross, ped_summary$Median_Flinders, 
+             ped_summary$Median_QV),
+  `Standard Deviation` = c(ped_summary$SD_SouthernCross, ped_summary$SD_Flinders, 
+                           ped_summary$SD_QV),
+  Minimum = c(ped_summary$Min_SouthernCross, ped_summary$Min_Flinders,
+              ped_summary$Min_QV),
+  Maximum = c(ped_summary$Max_SouthernCross, ped_summary$Max_Flinders, 
+              ped_summary$Max_QV)
+)
+
+ped_table |>
+  kbl(caption = "Table 1: Descriptive Statistics of Pedestrian Counts at
+      Each Crossing",
+      digits = 2, align = "c") |>
+  kable_styling(full_width = FALSE, position = "center",
+                 )
+```
+
+The table displays the statistics of pedestrian counts for each location. QV Melbourne has the highest pedestrian flow, with both the highest mean and median. While Southern Cross and Flinders Street have similar average traffic, though Southern Cross is slightly higher. QV Melbourne also shows the greatest variability (largest SD and range), indicating busier and more fluctuating pedestrian activity and the minimum and maximum values further highlight substantial variability across all sites.
+
+
+```{r}
+# Converting data to long format 
+pedestrians_long <- pedestrians |>
+  mutate(Observation = row_number()) |>
+  pivot_longer(cols = c(southern_cross, flinders_street, qv_melbourne),
+               names_to = "Location", values_to = "Count")
+
+# Computing mean 
+Average <- pedestrians_long |>
+  group_by(Location) |>
+  summarise(avg = mean(Count, na.rm = TRUE))
+
+# Visaulising the data 
+ggplot(pedestrians_long, aes(x = Observation, y = Count, color = Location)) +
+  geom_line(linewidth = 0.8) +
+  geom_hline(data = Average, aes(yintercept = avg, color = Location),
+             linetype = "dashed", linewidth = 1) +
+  facet_wrap(~ Location, ncol = 1, scales = "free_y") +   
+  theme_minimal() +
+  labs(title = "Overall Pedestrian Observations for all 3 stations",
+       x = "Observation Number",
+       y = "Pedestrian Count") +
+  theme(legend.position = "none",
+        strip.text = element_text(size = 12, face = "bold"),
+        plot.title = element_text(face = "bold", size = 14))
+```
+
+The plot displays pedestrian counts across all observations for each station, with dashed lines representing the mean counts.
+
+## Fitting appropriate model to the data and reporting the resulting estimates
+
+```{r}
+
+# Convert to long format for easier analysis
+pedestrians_long = pedestrians |>
+  pivot_longer(
+    cols = everything(),
+    names_to = "Crossing",
+    values_to = "Count"
+  )
+# Fit Poisson models for each crossing
+models = pedestrians_long |>
+  group_by(Crossing) |>
+  mutate(model = list(glm(Count ~ 1, family = poisson, data = cur_data())))
+
+# Extract model summaries safely
+model_results = models |>
+  distinct(Crossing, model) |>
+  mutate(
+    tidy_out = purrr::map(model, broom::tidy)
+  ) |>
+  tidyr::unnest(tidy_out) |>
+  select(Crossing, term, estimate, std.error, p.value) |>
+  mutate(Expected_Mean = exp(estimate))
+
+# Display results
+kable(model_results)
+```
+
+## Assessing the adequcy of the model fit
+
+
+```{r}
+# Comparing mean and varriance
+
+for (col in names(pedestrians)) {
+  x <- pedestrians[[col]]
+  mean_x <- mean(x)
+  var_x  <- var(x)
+  cat(col, ": Mean =", round(mean_x, 2), 
+      "Variance =", round(var_x, 2), "\n")
+}
+```
+
+To assess model adequacy, we compared the mean and variance of pedestrian counts at each crossing, as recommended for Poisson models.
+A valid Poisson process requires the mean and variance to be approximately equal; however, in all three cases, the variance was 15–20 times greater than the mean, indicating substantial over-dispersion.
+This suggests that while the Poisson model accurately estimates the average pedestrian rate, it underrepresents variability in daily counts. Hence, the model is statistically valid for estimating central tendency but not ideal for predicting extreme fluctuations.
+
+# Task 2
+
+## Introduction
+
+The aim of this analysis is to determine, for each pedestrian crossing, the 90ᵗʰ percentile of daily pedestrian traffic recorded between 12 pm and 1 pm. This percentile represents a level of pedestrian flow that is exceeded only 10 % of the time, identifying how busy each crossing becomes during its regular peak period. If a crossing can comfortably handle this level of demand, it will ensure smooth operation for at least 90 % of the day-to-day conditions, satisfying the design requirement for pedestrian movement.
+
+## Approach 1 : using the sample quantile as the estimator.
+
+```{r}
+
+# Defining a function for bootstrapping 
+percentile_90 <- function(data, indices) {
+  quantile(data[indices], 0.9, names = FALSE)
+}
+
+# Creating a table for the computation 
+result_task2 <- data.frame(
+  Crossing = c("southern_cross", "flinders_street", "qv_melbourne"),
+  Q90 = numeric(3),
+  CI_Lower = numeric(3),
+  CI_Upper = numeric(3)
+)
+
+# Computing the 90th percentile and 95% CI 
+
+for (i in seq_along(result_task2$Crossing)) {
+  col <- result_task2$Crossing[i]
+  x <- pedestrians[[col]]
+  
+  set.seed(5242)
+  b <- boot(data = x, statistic = percentile_90, R = 2000)
+  ci <- boot.ci(b, type = "perc")
+  
+  result_task2$Q90[i] <- quantile(x, 0.9)
+  result_task2$CI_Lower[i] <- ci$percent[4]
+  result_task2$CI_Upper[i] <- ci$percent[5]
+}
+
+# Display final results
+print(result_task2)
+```
+
+## Interpretation
+
+**What it is:** The 90ᵗʰ percentile is calculated directly from the observed pedestrian counts, with a bootstrap-based 95 % confidence interval to show how much the estimate could vary if new data were collected.
+
+**Key values:**
+
+1.  Southern Cross – 1 090 \[1 066 – 1 128\]
+2.  Flinders Street – 1 061 \[1 038 – 1 146\]
+3.  QV Melbourne – 2 704 \[2 622 – 2 939\]
+
+**Interpretation:** These values represent the traffic volumes reached on roughly the busiest 10 % of days at each site. The method captures real-world variation without assuming any particular distribution of counts.
+
+**Key statistical idea:** The parameter of interest is the 90ᵗʰ percentile pedestrian count—the level of traffic exceeded only 10 % of the time. It is obtained directly from the dataset by ranking the observed daily counts and identifying the point that leaves 10 % above it. The bootstrap resampling simply quantifies uncertainty in that estimate. This approach assumes that the recorded 97 days are a representative sample and that daily counts are independent, but it makes no assumptions about the mathematical form of the distribution of pedestrian numbers.
+
+# Approach 2: using estimators based on the models you fitted in Task 1.
+
+```{r}
+# Function to compute the Poisson 90th percentile
+poisson_q90 <- function(lambda) qpois(0.9, lambda)
+
+# Function for bootstrap
+poisson_boot <- function(x, R = 2000, seed = 5242) {
+  set.seed(seed)
+  n        <- length(x)
+  lambda_h <- mean(x)                   
+  q90_hat  <- poisson_q90(lambda_h)  
+  
+# simulate datasets and recompute q90
+  q90_comp <- replicate(R, {
+    sim <- rpois(n, lambda = lambda_h)
+    lambda_rep <- mean(sim)
+    poisson_q90(lambda_rep)
+  })
+
+  # Compute 95% confidence interval from simulated values
+
+confidence_interval <- quantile(q90_comp, c(0.025, 0.975), names = FALSE)
+
+tibble(
+  lambda_hat = lambda_h,
+  Model_Q90  = q90_hat,
+  CI_Lower   = confidence_interval[1],
+  CI_Upper   = confidence_interval[2]
+  )
+}
+
+# Create a results table for model-based estimates
+result_task2_model <- data.frame(
+  Crossing   = result_task2$Crossing,
+  lambda_hat = numeric(3),
+  Model_Q90  = numeric(3),
+  CI_Lower   = numeric(3),
+  CI_Upper   = numeric(3)
+)
+
+# Compute 90th percentile and 95% CI for each crossing
+for (i in seq_along(result_task2_model$Crossing)) {
+  col <- result_task2_model$Crossing[i]
+  x   <- pedestrians[[col]]
+  
+  out <- poisson_boot(x, R = 2000, seed = 5242)
+  
+  result_task2_model$lambda_hat[i] <- out$lambda_hat
+  result_task2_model$Model_Q90[i]  <- out$Model_Q90
+  result_task2_model$CI_Lower[i]   <- out$CI_Lower
+  result_task2_model$CI_Upper[i]   <- out$CI_Upper
+}
+
+# Display Poisson model-based results
+print(result_task2_model)
+```
+
+## Interpretation
+
+**What it is:** Estimates the same 90ᵗʰ percentile using a Poisson distribution fitted to the data (λ = average daily count), with a parametric-bootstrap 95 % CI derived from repeated simulations.
+
+**Key values:**
+
+1.  Southern Cross – 981 \[975 – 987\] (λ̂ = 941.8)
+2.  Flinders Street – 931 \[925 – 937\] (λ̂ = 893.0)
+3.  QV Melbourne – 2 399 \[2 389 – 2 408\] (λ̂ = 2 336.7)
+
+**Interpretation:** These are smoother model-based predictions of the traffic level that would be exceeded on about 10 % of days. The model’s narrower intervals reflect its stability under its assumptions but its values are slightly lower, suggesting the real data vary more than the Poisson model allows.
+
+**Key statistical idea:** Here, the parameter of interest is again the 90ᵗʰ percentile pedestrian count, but estimated from a probability model rather than directly from the data. The model assumes that pedestrian arrivals are independent events occurring at a constant average rate λ and that the variance equals the mean—the defining property of a Poisson process. The 90ᵗʰ percentile is then computed from this fitted distribution, and the parametric bootstrap shows how that estimate would change if new data were generated under the same model.
+
+## Recommendation
+
+Both approaches target the same parameter but differ in assumptions and reliability.
+
+-   The empirical approach directly reflects observed behaviour and should be preferred for planning and design, as it captures actual day-to-day variability.
+-   The Poisson model provides useful theoretical insight and smoother estimates but may under-predict peak traffic when real-world variation exceeds the model’s assumptions.
+
+Overall: Use the empirical 90ᵗʰ percentile with its bootstrap confidence interval as the primary indicator of capacity required for smooth flow 90 % of the time.
+
+# Task 3
+```{r}
+# We'll use just these two columns
+flinders  <- pedestrians$flinders_street
+southern  <- pedestrians$southern_cross
+
+# Remove any missing values (safer)
+flinders  <- flinders[!is.na(flinders)]
+southern  <- southern[!is.na(southern)]
+
+length(flinders); length(southern)
+
+mean(flinders);  sd(flinders)
+mean(southern);  sd(southern)
+```
+
+### 95% Confidence Interval for difference in means.
+
+```{r}
+tt <- t.test(flinders, southern, conf.level = 0.95, alternative = "two.sided")
+tt
+# The CI shown is for (mean_Flinders - mean_Southern).
+# Save key numbers:
+diff_hat <- diff(tt$estimate)      # same as mean(flinders) - mean(southern)
+ci_low   <- tt$conf.int[1]
+ci_high  <- tt$conf.int[2]
+c(diff_hat = diff_hat, ci_low = ci_low, ci_high = ci_high)
+
+threshold <- 80
+inside <- (ci_low >= -threshold) & (ci_high <= threshold)
+
+message(
+  sprintf("95%% CI for (Flinders − Southern) = [%.1f, %.1f].", ci_low, ci_high), "\n",
+  sprintf("Is the whole CI within ±%d? %s", threshold, ifelse(inside, "YES ", "NO "))
+)
+
+```
+
+### Plots
+
+```{r}
+boxplot(list(Flinders = flinders, Southern = southern),
+        ylab = "Pedestrians per hour", main = "Crossing counts by location",
+        col = c("#8ecae6", "#ffb703"))
+
+library(ggplot2)
+
+df <- data.frame(
+  crossing = c("Flinders", "Southern"),
+  mean = c(mean(flinders), mean(southern)),
+  sd   = c(sd(flinders),   sd(southern)),
+  n    = c(length(flinders), length(southern))
+)
+df$se  <- df$sd / sqrt(df$n)
+df$ciL <- df$mean - qt(0.975, df$n - 1) * df$se
+df$ciU <- df$mean + qt(0.975, df$n - 1) * df$se
+
+ggplot(df, aes(x = crossing, y = mean)) +
+  geom_col(fill = "darkblue") +
+  geom_errorbar(aes(ymin = ciL, ymax = ciU), width = 0.15) +
+  labs(title = "Mean pedestrian counts with 95% CIs",
+       x = NULL, y = "Mean pedestrians per hour") +
+  theme_minimal(base_size = 13)
+```
+
+
+The boxplot provides a direct visual comparison of the distribution of pedestrian counts at Flinders Street and Southern Cross. It shows that both crossings have a similar overall spread, with Southern Cross displaying a slightly higher median count. The overlapping interquartile ranges suggest broadly comparable pedestrian volumes, while a few outliers at Southern Cross indicate occasional surges in foot traffic. This plot supports the numerical finding that the two crossings experience similar, though not identical, pedestrian activity.
+
+The bar chart presents the mean pedestrian count at each location with 95 % confidence intervals to indicate sampling uncertainty. The small overlap between the confidence bars reflects that Southern Cross has a modestly higher mean count, consistent with the confidence-interval analysis. This visual helps engineers quickly assess whether the difference between sites is large enough to affect design decisions.
+
+## Is the CLT valid for this data ?
+
+Both the Flinders Street and Southern Cross datasets contain a large number of observations (well above 30). According to the Central Limit Theorem (CLT), when sample sizes are quite large like in this case, the sampling distribution of the sample mean is approximately normal regardless of the shape of the population distribution. Because this condition is satisfied, using a t-based confidence interval for the difference in means is valid. Even if the underlying pedestrian counts are slightly skewed, the large sample sizes ensure the normality assumption is reasonable.
+
+## Conclusion based on 95% confidence interval
+
+The 95% confidence interval for the difference in the mean pedestrian counts for Flinders Street and Southern Cross is \[–88.6, –8.9\], the mean difference is approximately -48.8. On average this means, Southern Cross has anywhere between 9 and 89 more pedestrians per hour than Flinders Street. The engineering requirement clearly specifies that the two crossings can only implement the same new design if the difference in mean pedestrian volume does not exceed 80 people per hour. In this case he upper bound of the confidence interval (-8.9) is within the limit but the lower bound (-88.6) does exceed -80 which is slighlty more than the threshold, therefore even though the difference is miniscule it cannot be guaranteed with 95% certainty. All things considered the engineers can view both the crossings as quite similar, but the recommended approach would be to treat them as slightly different when planning the new upgrades to add.
+
+# Task 4
+
+```{r}
+# T.test and CI for mean 
+SouthernCross_ci <- t.test(pedestrians$southern_cross)$conf.int
+FlindersStreet_ci <- t.test(pedestrians$flinders_street)$conf.int
+QVMelbourne_ci <- t.test(pedestrians$qv_melbourne)$conf.int
+
+# Table with mean and 95% CI for each crossing 
+CI_table <- tibble(
+  Location = c("Southern Cross", "Flinders Street", "QV Melbourne"),
+  Mean = c(mean(pedestrians$southern_cross),
+           mean(pedestrians$flinders_street),
+           mean(pedestrians$qv_melbourne)),
+  `Lower 95% CI` = c(SouthernCross_ci[1], FlindersStreet_ci[1], 
+                     QVMelbourne_ci[1]),
+  `Upper 95% CI` = c(SouthernCross_ci[2], FlindersStreet_ci[2], 
+                     QVMelbourne_ci[2])
+)
+
+CI_table |>
+  kbl(caption = "95% Confidence Intervals for Mean Pedestrian Counts",
+      digits = 2, align = "c") |>
+  kable_styling(full_width = FALSE, position = "center")
+```
+
+This task involves the mean pedestrian counts and their 95 % confidence intervals calculated to assess which locations experience higher or lower levels of foot traffic. The comparison helps identify which crossings offer greater advertising potential based on average exposure. After understanding which of the locations experience higher traffic, we can use this data to convince advertisers to pay more for high-traffic locations.
+
+The analysis assumes that the hourly pedestrian counts for each location are independent and approximately normally distributed, conditions verified earlier using Q–Q plots. The 95 % confidence intervals were calculated using the t-distribution which is appropriate since the population standard deviations are unknown. Anyone replicating this study using t.test() function in R would obtain identical results.
+
+The CI results show clear differences between the three stations. QV Melbourne records the highest mean count (2337) with a 95 % CI roughly spanning \[2275 – 2398\] indicating heavier and more variable foot traffic. Southern Cross follows with a moderate mean (942) and a narrower 95 % CI of about \[915 – 969\] and Flinders Street records the lowest average of the 3 (893) with a 95 % CI around \[863 – 923\]. The wider interval for QV Melbourne reflects greater variation in hourly counts, whereas the tighter intervals for the other two sites suggest more stable pedestrian flow. Overall, these intervals confirm that QV Melbourne consistently attracts substantially more pedestrians than Southern Cross or Flinders Street, making it the most valuable advertising location.
+
+```{r}
+
+# Preparing data for plotting 
+CI_plot_data <- CI_table |>
+  mutate(Location = factor(Location, 
+                           levels = c("Flinders Street", "Southern Cross", "QV Melbourne")))
+
+# Graphical representation 
+ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = `Lower 95% CI`, ymax = `Upper 95% CI`), width = 0.15, linewidth = 1) +
+  theme_minimal() +
+  labs(title = "Mean Pedestrian Counts with 95% Confidence Intervals",
+       x = "Location",
+       y = "Mean Pedestrian Count") +
+  theme(legend.position = "none",
+        plot.title = element_text(face = "bold", size = 14))
+```
+
+```{r}
+
+# Graphical representation of count with 95% CI 
+ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = `Lower 95% CI`, ymax = `Upper 95% CI`),
+                width = 0.15, linewidth = 1) +
+  facet_wrap(~ Location, ncol = 1, scales = "free_y") +
+  theme_minimal() +
+  labs(title = "Mean Pedestrian Counts with 95% Confidence Intervals",
+       x = "Location",
+       y = "Mean Pedestrian Count") +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 14),
+    strip.text = element_text(size = 12, face = "bold")
+  )
+```
+
+Each panel shows the estimated mean pedestrian count for a location with its 95% confidence interval. QV Melbourne has the highest mean and the widest interval, reflecting heavier and more variable foot traffic. Southern Cross sits below QV Melbourne with a moderate mean and narrower interval, while Flinders Street is lowest. These intervals are constructed using the t-distribution. Overall, QV Melbourne offers the greatest expected advertising reach, followed by Southern Cross, then Flinders Street.
+
+Manager Summary - The analysis compares mean pedestrian counts across the three crossings using 95% confidence intervals. QV Melbourne consistently records the highest foot traffic and variability, indicating greater advertising potential while Southern Cross experiences moderate flow with stable counts and Flinders Street remains the least busy. Based on these results, QV Melbourne should command the highest advertising value due to its stronger and more consistent exposure.
+
+# Task 5 
+
+## Analysis Overview
+
+This analysis estimates how frequently each pedestrian site experiences high traffic, more than 1000 people per hour, and uses this to determine the bank’s expected advertising payments. We obtain both the most likely proportion of high-traffic days and a credible interval that reflects uncertainty in the estimate. This allows for a more informed and probabilistic understanding of each location’s performance rather than relying solely on observed averages.\
+\
+The proportion of days that each billboard location exceeds 1000 pedestrians per hour has been modeled using a Beta–Binomial Bayesian model. A uniform prior is used as there is no existing information about the true proportions before observing the data. For each location, the posterior distribution represents the updated belief on the probability of exceeding 1000 pedestrians per hour, accounting for both the number of days observed and how often that threshold was surpassed.
+
+## Results
+
+```{r}
+
+#Convert to long form
+pedestrians_long = pedestrians |>
+  pivot_longer(cols = everything(), names_to = "Location", values_to = "Count")
+
+#Create binary outcome variable (Count > 1000)
+pedestrians_long = pedestrians_long |>
+  mutate(success = ifelse(Count > 1000, 1, 0))
+
+#Summarise counts for each location
+summary_table = pedestrians_long |>
+  group_by(Location) |>
+  summarise(
+    n = n(),
+    x = sum(success)
+  )
+
+#Define Beta–Binomial update
+beta_binomial = function(n, x, alpha = 1, beta = 1) {
+  alpha_tilde = alpha + x
+  beta_tilde = beta + (n - x)
+  list(alpha_tilde = alpha_tilde, beta_tilde = beta_tilde)
+}
+
+#Apply posterior update and compute credible intervals
+posterior = summary_table |>
+  rowwise() |>
+  mutate(
+    post = list(beta_binomial(n, x)),
+    alpha_tilde = post$alpha_tilde,
+    beta_tilde = post$beta_tilde,
+    p_mean = alpha_tilde / (alpha_tilde + beta_tilde),
+    p_lower = qbeta(0.025, alpha_tilde, beta_tilde),
+    p_upper = qbeta(0.975, alpha_tilde, beta_tilde),
+    revenue_mean = 10000 + 5000 * p_mean,
+    revenue_lower = 10000 + 5000 * p_lower,
+    revenue_upper = 10000 + 5000 * p_upper
+  ) |>
+  select(-post)
+
+#Summary table
+posterior |>
+  select(Location, revenue_mean, revenue_lower, revenue_upper) |>
+  setNames(c("Location", "Mean revenue", "Lower 95% CI", "Upper 95% CI")) |>
+  kable(caption = "Posterior Revenue Estimates")
+
+
+
+#Bar chart of expected revenue with intervals
+ggplot(posterior, aes(x = Location, y = revenue_mean)) +
+  geom_col(fill = "steelblue") +
+  geom_errorbar(aes(ymin = revenue_lower, ymax = revenue_upper), width = 0.2) +
+  labs(
+    title = "Expected Billboard Revenue by Location (with 95% credible intervals)",
+    x = "Location",
+    y = "Expected Revenue ($)"
+  ) +
+  theme_bw()
+```
+
+Posterior means and 95% credible intervals were obtained for each location. These were then translated into expected revenues using the bank’s payment scheme: Revenue= 10,000+5,000 x p
+
+The results show that QV Melbourne has the highest expected revenue (around \$14,900), while Flinders Street is lowest (around \$11,100). There are credible intervals that reflect the uncertainty around the estimates.
+
+## Assumptions
+
+This analysis assumes that for each billboard location, daily pedestrian counts are independent Bernoulli trials, where each day is classified as either a success (more than 1000 pedestrians) or a failure (1000 or fewer pedestrians). The probability of success for a given site is denoted p, representing the long-run proportion of high-traffic days.
+
+Key assumptions include:
+
+-   Independence of days within each location (no temporal correlation in daily counts).
+
+-   That there is a constant underlying probability across the observation period (i.e., traffic behaviour does not change over time).
+
+-   Uniform prior belief across all locations, reflecting 0 bias before observing data.
+
+## Manager Summary
+
+Our analysis estimates how often each billboard location experiences high foot traffic. Using a statistical model that accounts for uncertainty, we estimate that QV Melbourne will attract the highest bonus payments, around \$14,800, while Southern Cross will earn closer to \$10,700. These values already include the base \$10,000 payment. The chart provided shows both the expected earnings and the uncertainty for each site, helping guide the bank’s investment decision.
