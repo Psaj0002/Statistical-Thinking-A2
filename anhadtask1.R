@@ -7,6 +7,9 @@ ped_long <- tidyr::pivot_longer(ped,
                                 names_to = "crossing",
                                 values_to = "count")
 
+pois_mod <- glm(count ~ crossing, data = ped_long, family = poisson())
+
+summary(pois_mod)
 # Create a simple boxplot
 ggplot(ped_long, aes(x = crossing, y = count)) +
   geom_boxplot(fill = "skyblue", color = "black") +

@@ -1,17 +1,18 @@
 ---
-title: "Group08_A2"
+title: "Group 8- Assignment 2"
 format: html
 editor: visual
 ---
 
-# Group Members
-1. Ayush Pandia - 35613424
-2. Prem MV - 35773499
-3. Pranav Sajeev - 35571381
-4. Anhad Singh Hanspal - 34996281
+## Group Members
 
+1.  Ayush Pandia - 35613424
+2.  Prem MV - 35773499
+3.  Pranav Sajeev - 35571381
+4.  Anhad Singh Hanspal - 34996281
 
 ```{r}
+#| echo: false
 knitr::opts_chunk$set(echo = TRUE, warning = FALSE,
                      eval = TRUE, message = FALSE)
 ```
@@ -33,12 +34,12 @@ library(vcd)
 pedestrians <- read_csv("./data/pedestrians.csv")
 ```
 
-
 # Task 1
 
 ## Visualisation of the data
 
 ### Box Plot
+
 ```{r}
 # Convert data to long format
 ped_long <- pedestrians |>
@@ -65,6 +66,7 @@ Fit appropriate models to the data, and report the resulting estimates.
 Assess the adequacy of the model fits, using appropriate statistical techniques.
 
 ### Histogram Density Plot
+
 ```{r}
 # Histogram Density plot 
 ggplot(ped_long, aes(x = count, colour = crossing, fill = crossing)) +
@@ -77,6 +79,7 @@ ggplot(ped_long, aes(x = count, colour = crossing, fill = crossing)) +
 The histogram was used to visualise the frequency distribution of pedestrian counts for each crossing. The Q-Q plot summarises the overall spread the histogram details the shape, including the skew positve or negative and the peaks. This is imperative as the differencen in the amount of people crossing can lead to bimodal distributions. QV Melbourne records the highest overall counts, with a broad distribution peaking around 2,000–2,500 pedestrians, indicating consistently heavy foot traffic. In contrast, Flinders Street and Southern Cross both exhibit lower pedestrian volumes concentrated around 800–1,000, with narrower, more symmetric peaks suggesting steadier but lighter flow.
 
 ### Q-Q Plot
+
 ```{r}
 # Converting to long format
 ped_long <- pedestrians |> 
@@ -104,7 +107,7 @@ ggplot(ped_long, aes(sample = Value)) +
 
 The Q–Q plots compare the observed pedestrian counts at each station with the expected values from a normal distribution. Across all three locations, the blue points follow the red reference line closely, suggesting that the data are approximately normal. Minor deviations at the ends indicate a few extreme values but not enough to affect the overall pattern. The distributions appear fairly symmetric with consistent spread across locations.
 
-## Descriptive Statistics 
+## Descriptive Statistics
 
 ```{r}
 # Summarising each crossing 
@@ -154,7 +157,6 @@ ped_table |>
 
 The table displays the statistics of pedestrian counts for each location. QV Melbourne has the highest pedestrian flow, with both the highest mean and median. While Southern Cross and Flinders Street have similar average traffic, though Southern Cross is slightly higher. QV Melbourne also shows the greatest variability (largest SD and range), indicating busier and more fluctuating pedestrian activity and the minimum and maximum values further highlight substantial variability across all sites.
 
-
 ```{r}
 # Converting data to long format 
 pedestrians_long <- pedestrians |>
@@ -186,6 +188,8 @@ The plot displays pedestrian counts across all observations for each station, wi
 
 ## Fitting appropriate model to the data and reporting the resulting estimates
 
+For the data, a Poisson model would be ideal, as the data represents counts of pedestrians, which are non-negative integers observed over a fixed period of time. Such data typically follow a Poisson distribution, where the mean and variance are related.
+
 ```{r}
 
 # Convert to long format for easier analysis
@@ -207,15 +211,16 @@ model_results = models |>
     tidy_out = purrr::map(model, broom::tidy)
   ) |>
   tidyr::unnest(tidy_out) |>
-  select(Crossing, term, estimate, std.error, p.value) |>
+  select(Crossing, estimate, std.error) |>
   mutate(Expected_Mean = exp(estimate))
 
 # Display results
 kable(model_results)
 ```
 
-## Assessing the adequcy of the model fit
+The fitted Poisson models show that QV Melbourne has the highest average pedestrian flow, with an estimated mean of around 2,200 people per hour, while Flinders Street and Southern Cross record much lower counts (roughly 940 and 890 respectively). These results indicate a clear hierarchy in pedestrian activity, consistent with QV Melbourne being a major retail and dining hub.
 
+## Assessing the adequcy of the model fit
 
 ```{r}
 # Comparing mean and varriance
@@ -229,9 +234,7 @@ for (col in names(pedestrians)) {
 }
 ```
 
-To assess model adequacy, we compared the mean and variance of pedestrian counts at each crossing, as recommended for Poisson models.
-A valid Poisson process requires the mean and variance to be approximately equal; however, in all three cases, the variance was 15–20 times greater than the mean, indicating substantial over-dispersion.
-This suggests that while the Poisson model accurately estimates the average pedestrian rate, it underrepresents variability in daily counts. Hence, the model is statistically valid for estimating central tendency but not ideal for predicting extreme fluctuations.
+To assess model adequacy, we compared the mean and variance of pedestrian counts at each crossing, as recommended for Poisson models. A valid Poisson process requires the mean and variance to be approximately equal; however, in all three cases, the variance was 15–20 times greater than the mean, indicating substantial over-dispersion. This suggests that while the Poisson model accurately estimates the average pedestrian rate, it underrepresents variability in daily counts. Hence, the model is statistically valid for estimating central tendency but not ideal for predicting extreme fluctuations.
 
 # Task 2
 
@@ -289,7 +292,7 @@ print(result_task2)
 
 **Key statistical idea:** The parameter of interest is the 90ᵗʰ percentile pedestrian count—the level of traffic exceeded only 10 % of the time. It is obtained directly from the dataset by ranking the observed daily counts and identifying the point that leaves 10 % above it. The bootstrap resampling simply quantifies uncertainty in that estimate. This approach assumes that the recorded 97 days are a representative sample and that daily counts are independent, but it makes no assumptions about the mathematical form of the distribution of pedestrian numbers.
 
-# Approach 2: using estimators based on the models you fitted in Task 1.
+## Approach 2: using estimators based on the models you fitted in Task 1.
 
 ```{r}
 # Function to compute the Poisson 90th percentile
@@ -371,6 +374,7 @@ Both approaches target the same parameter but differ in assumptions and reliabil
 Overall: Use the empirical 90ᵗʰ percentile with its bootstrap confidence interval as the primary indicator of capacity required for smooth flow 90 % of the time.
 
 # Task 3
+
 ```{r}
 # We'll use just these two columns
 flinders  <- pedestrians$flinders_street
@@ -386,7 +390,7 @@ mean(flinders);  sd(flinders)
 mean(southern);  sd(southern)
 ```
 
-### 95% Confidence Interval for difference in means.
+## 95% Confidence Interval for difference in means.
 
 ```{r}
 tt <- t.test(flinders, southern, conf.level = 0.95, alternative = "two.sided")
@@ -408,7 +412,7 @@ message(
 
 ```
 
-### Plots
+## Plots
 
 ```{r}
 boxplot(list(Flinders = flinders, Southern = southern),
@@ -434,7 +438,6 @@ ggplot(df, aes(x = crossing, y = mean)) +
        x = NULL, y = "Mean pedestrians per hour") +
   theme_minimal(base_size = 13)
 ```
-
 
 The boxplot provides a direct visual comparison of the distribution of pedestrian counts at Flinders Street and Southern Cross. It shows that both crossings have a similar overall spread, with Southern Cross displaying a slightly higher median count. The overlapping interquartile ranges suggest broadly comparable pedestrian volumes, while a few outliers at Southern Cross indicate occasional surges in foot traffic. This plot supports the numerical finding that the two crossings experience similar, though not identical, pedestrian activity.
 
@@ -481,26 +484,10 @@ The analysis assumes that the hourly pedestrian counts for each location are ind
 The CI results show clear differences between the three stations. QV Melbourne records the highest mean count (2337) with a 95 % CI roughly spanning \[2275 – 2398\] indicating heavier and more variable foot traffic. Southern Cross follows with a moderate mean (942) and a narrower 95 % CI of about \[915 – 969\] and Flinders Street records the lowest average of the 3 (893) with a 95 % CI around \[863 – 923\]. The wider interval for QV Melbourne reflects greater variation in hourly counts, whereas the tighter intervals for the other two sites suggest more stable pedestrian flow. Overall, these intervals confirm that QV Melbourne consistently attracts substantially more pedestrians than Southern Cross or Flinders Street, making it the most valuable advertising location.
 
 ```{r}
-
 # Preparing data for plotting 
 CI_plot_data <- CI_table |>
   mutate(Location = factor(Location, 
                            levels = c("Flinders Street", "Southern Cross", "QV Melbourne")))
-
-# Graphical representation 
-ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
-  geom_point(size = 3) +
-  geom_errorbar(aes(ymin = `Lower 95% CI`, ymax = `Upper 95% CI`), width = 0.15, linewidth = 1) +
-  theme_minimal() +
-  labs(title = "Mean Pedestrian Counts with 95% Confidence Intervals",
-       x = "Location",
-       y = "Mean Pedestrian Count") +
-  theme(legend.position = "none",
-        plot.title = element_text(face = "bold", size = 14))
-```
-
-```{r}
-
 # Graphical representation of count with 95% CI 
 ggplot(CI_plot_data, aes(x = Location, y = Mean, color = Location)) +
   geom_point(size = 3) +
@@ -522,7 +509,7 @@ Each panel shows the estimated mean pedestrian count for a location with its 95%
 
 Manager Summary - The analysis compares mean pedestrian counts across the three crossings using 95% confidence intervals. QV Melbourne consistently records the highest foot traffic and variability, indicating greater advertising potential while Southern Cross experiences moderate flow with stable counts and Flinders Street remains the least busy. Based on these results, QV Melbourne should command the highest advertising value due to its stronger and more consistent exposure.
 
-# Task 5 
+# Task 5
 
 ## Analysis Overview
 
